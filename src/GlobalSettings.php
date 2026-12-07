@@ -28,7 +28,7 @@ final class GlobalSettings
         ]]);
     }
 
-    private static function fields(): Fields
+    public static function fields(): Fields
     {
         $site = self::model();
         return new Fields($site->blueprint()->fields(), $site, 'current');

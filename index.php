@@ -6,6 +6,7 @@ use Kirby\Cms\Page;
 use Kirby\Data\Json;
 use Kirby\Data\Yaml;
 use Kirby\Http\Response;
+use Kirby\Panel\Controller\Dialog\FieldDialogController;
 use TimFeskens\Seo\Endpoints;
 use TimFeskens\Seo\Fields\AnalyticsField;
 use TimFeskens\Seo\Fields\MetaSelectField;
@@ -52,6 +53,13 @@ $extensions = [
         'seo' => fn () => [
             'label' => 'SEO', 'icon' => 'search', 'link' => 'seo',
             'menu' => kirby()->user()?->isAdmin() === true,
+            'dialogs' => $kirby6 ? [[
+                'pattern' => 'seo/global/fields/ogimage/picker',
+                'action' => static function (): FieldDialogController {
+                    GlobalSettings::authorize();
+                    return new FieldDialogController(GlobalSettings::fields()->get('ogimage'), 'picker');
+                },
+            ]] : [],
             'views' => [[
                 'pattern' => 'seo',
                 'action' => fn () => ['component' => 'timfeskens-global-seo-view', 'title' => 'Global SEO settings', 'props' => GlobalSettings::data()],

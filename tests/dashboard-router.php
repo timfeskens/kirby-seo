@@ -26,7 +26,11 @@ if (str_starts_with($path, '/kirby/') || preg_match('~^/media/panel/[^/]+/(.*)$~
 foreach (['', '/home', '/error'] as $directory) {
     Kirby\Filesystem\Dir::make($root . '/content' . $directory);
 }
-if (!is_file($root . '/content/site.txt')) file_put_contents($root . '/content/site.txt', "Title: Fictional site\n\n----\n\nEmail: keep@example.test\n\n----\n\nMetaDescription: Existing global description");
+if (!is_file($root . '/content/site.txt')) file_put_contents($root . '/content/site.txt', "Title: Fictional site\n\n----\n\nEmail: keep@example.test\n\n----\n\nMetaDescription: Existing global description\n\n----\n\nOgImage:\n\n- original.png");
+foreach (['original.png', 'replacement.png'] as $image) {
+    $file = $root . '/content/' . $image;
+    if (!is_file($file)) imagepng(imagecreatetruecolor(2, 2), $file);
+}
 foreach (['home', 'error'] as $slug) {
     if (!is_file($root . '/content/' . $slug . '/default.txt')) file_put_contents($root . '/content/' . $slug . '/default.txt', 'Title: ' . ucfirst($slug));
 }

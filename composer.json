@@ -1,11 +1,11 @@
 {
   "name": "timfeskens/kirby-seo",
-  "description": "Independent, privacy-conscious SEO toolkit for Kirby 5",
+  "description": "Independent, privacy-conscious SEO toolkit for Kirby 5 and 6",
   "type": "kirby-plugin",
   "license": "MIT",
-  "require": {"php": "^8.4", "getkirby/cms": "^5.6.1", "getkirby/composer-installer": "^1.2"},
+  "require": {"php": "^8.4", "getkirby/cms": "^5.6.1 || ^6.0", "getkirby/composer-installer": "^1.2"},
   "autoload": {"psr-4": {"TimFeskens\\Seo\\": "src/"}},
-  "extra": {"installer-name": "timfeskens-seo", "kirby-cms-path": "kirby"},
+  "extra": {"installer-name": "timfeskens-seo", "kirby-cms-path": "kirby", "kirby": {"compatible": "^5.6.1 || ^6.0"}},
   "config": {"allow-plugins": {"getkirby/composer-installer": true}, "sort-packages": true},
   "scripts": {"test": "php tests/run.php", "lint": "find src tests snippets -name '*.php' -exec php -l {} \\; && php -l index.php"}
 }

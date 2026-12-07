@@ -26,6 +26,18 @@ function check(bool $condition, string $message): void
     }
 }
 
+function testField(string $type, array $props): Field
+{
+    $value = $props['value'] ?? null;
+    unset($props['value']);
+    $fields = new Kirby\Form\Fields([$props['name'] => ['type' => $type, ...$props]], $props['model']);
+    $field = $fields->get(strtolower($props['name']));
+    if ($value !== null) {
+        $field->fill($value);
+    }
+    return $field;
+}
+
 function fixture(array $options = [], array $siteContent = [], array $request = []): array
 {
     $root = sys_get_temp_dir() . '/kirby-seo-tests-' . getmypid();
@@ -148,9 +160,9 @@ try {
 // Instantiate a real Kirby field and resolve blueprint extensions.
 $blueprint = Kirby\Cms\Blueprint::load('tabs/seo-page');
 check(!isset($blueprint['columns']['settings']['sections']['seoAdvanced']['fields']['canonicalUrl']), 'Canonical overrides are config-only, not Panel controls');
-$field = new Field('timfeskens-seo-preview', ['name' => 'seoPreview', 'model' => $page]);
+$field = testField('timfeskens-seo-preview', ['name' => 'seoPreview', 'model' => $page]);
 check(!isset($field->toArray()['preview']), 'Page field defers metadata instead of blocking form serialization');
-$siteField = new Field('timfeskens-seo-preview', ['name' => 'seoPreview', 'model' => $kirby->site()]);
+$siteField = testField('timfeskens-seo-preview', ['name' => 'seoPreview', 'model' => $kirby->site()]);
 check(!isset($siteField->toArray()['preview']), 'Site field defers metadata instead of blocking form serialization');
 $preview = Preview::metadata($page, ['metaTitle' => 'Unsaved title', 'metaDescription' => 'Unsaved description', 'ogImage' => []]);
 check($preview['title'] === 'Unsaved title - Example', 'Unsaved page title preview');
@@ -181,9 +193,13 @@ foreach (['site', 'page'] as $type) {
     $blueprint = new Kirby\Cms\Blueprint(['name' => 'seo-test-' . $type, 'model' => $model, 'tabs' => ['seo' => 'tabs/seo-' . $type]]);
     $fields = new Kirby\Form\Fields($blueprint->fields(), $model);
     check(count($fields->toArray()) > 5, 'SEO ' . $type . ' blueprint resolves all fields');
-    check($fields->toProps()['seopreview']['type'] === 'timfeskens-seo-preview' && !isset($fields->toProps()['seopreview']['preview']), 'SEO ' . $type . ' deferred Panel props resolve');
-    $props = $fields->toProps();
-    check($blueprint->tabs()[0]['label'] === ($type === 'site' ? 'Global SEO settings' : 'SEO'), $type . ' SEO tab label distinguishes scope');
+    $props = $fields->toProps(true);
+    check($props['seopreview']['type'] === 'timfeskens-seo-preview' && !isset($props['seopreview']['preview']), 'SEO ' . $type . ' deferred Panel props resolve');
+    $imageType = version_compare(App::version(), '6.0.0', '>=') ? 'filepicker' : 'files';
+    check($props['ogimage']['type'] === $imageType, 'SEO ' . $type . ' uses the native single-image picker');
+    $tabs = $blueprint->tabs();
+    $tabs = is_array($tabs) ? $tabs : $tabs->toButtonsProps();
+    check(($tabs[0]['label'] ?? $tabs[0]['text']) === ($type === 'site' ? 'Global SEO settings' : 'SEO'), $type . ' SEO tab label distinguishes scope');
     foreach (['searchheading', 'socialheading', 'robotsheading'] as $heading) {
         check(isset($props[$heading]), $type . ' grouped SEO heading: ' . $heading);
     }
@@ -219,32 +235,32 @@ foreach (['site', 'page'] as $type) {
 }
 $legacy = $page->clone(['content' => array_replace($page->content()->toArray(), ['robotsArchive' => 'disallow'])]);
 check(str_contains(Seo::metadata($legacy)['tags']['robots'], 'noarchive'), 'Legacy archive directive still supported');
-$pattern = new Field('timfeskens-seo-text', ['name' => 'metaTemplate', 'model' => $page, 'value' => '{{ title }} | Custom']);
-check($pattern->toArray()['value'] === '{{ title }} | Custom', 'Existing custom patterns preserved');
+$pattern = testField('timfeskens-seo-text', ['name' => 'metaTemplate', 'model' => $page, 'value' => '{{ title }} | Custom']);
+check($pattern->toFormValue() === '{{ title }} | Custom', 'Existing custom patterns preserved');
 $customSite = $kirby->site()->clone(['content' => ['title' => 'Example', 'metaTemplate' => '{{ title }} | Custom site']]);
 $customPage = $page->clone(['site' => $customSite]);
-$pattern = new Field('timfeskens-seo-text', ['name' => 'metaTemplate', 'model' => $customPage]);
-check($pattern->toArray()['value'] === '{{ title }} | Custom site', 'Page default uses inherited site pattern');
+$pattern = testField('timfeskens-seo-text', ['name' => 'metaTemplate', 'model' => $customPage]);
+check($pattern->toFormValue() === '{{ title }} | Custom site', 'Page default uses inherited site pattern');
 check($pattern->toStoredValue() === '', 'Unchanged inherited pattern is not pinned on save');
 $pattern->fill('{{ title }} | Page override');
 check($pattern->toStoredValue() === '{{ title }} | Page override', 'Explicit page override is saved');
 check(Seo::metadata($page->clone(['content' => ['title' => 'Automatic', 'twitterCardType' => 'default']]))['tags']['twitter:card'] === 'summary', 'Automatic Twitter selector resolves to a valid card');
 check($kirby->call('sitemap.xml')->code() === 200, 'Sitemap registered as a working route');
-$description = new Field('timfeskens-seo-textarea', ['name' => 'metaDescription', 'model' => $page]);
-check($description->toArray()['value'] === 'Parent description', 'Description default uses configured inheritance');
+$description = testField('timfeskens-seo-textarea', ['name' => 'metaDescription', 'model' => $page]);
+check($description->toFormValue() === 'Parent description', 'Description default uses configured inheritance');
 check($description->toArray()['placeholder'] === 'Parent description', 'Description placeholder matches inherited default');
 check($description->toStoredValue() === '', 'Unchanged inherited description is not pinned on save');
-$toggle = new Field('timfeskens-seo-toggle', ['name' => 'useTitleTemplate', 'model' => $page, 'default' => true]);
-check($toggle->toArray()['value'] === true, 'Missing pattern toggle filled with true');
+$toggle = testField('timfeskens-seo-toggle', ['name' => 'useTitleTemplate', 'model' => $page, 'default' => true]);
+check($toggle->toFormValue() === true, 'Missing pattern toggle filled with true');
 $toggle->fill(false);
-check($toggle->toArray()['value'] === false, 'Explicit disabled pattern toggle preserved');
+check($toggle->toFormValue() === false, 'Explicit disabled pattern toggle preserved');
 $toggle->fill('true');
-check($toggle->toArray()['value'] === true, 'Stored enabled toggle becomes a boolean');
+check($toggle->toFormValue() === true, 'Stored enabled toggle becomes a boolean');
 $toggle->fill('false');
-check($toggle->toArray()['value'] === false, 'Stored disabled toggle becomes a boolean');
+check($toggle->toFormValue() === false, 'Stored disabled toggle becomes a boolean');
 check(Analytics::providers() === [], 'Both analytics integrations disabled by default');
 check(Seo::metadata($page->clone(['content' => ['title' => 'Native', 'metaTemplate' => '{{title}} | {{site.title}}']]))['title'] === 'Native | Example', 'Compact legacy template tokens supported');
-$template = new Field('timfeskens-seo-template', ['name' => 'metaTemplate', 'model' => $page]);
+$template = testField('timfeskens-seo-template', ['name' => 'metaTemplate', 'model' => $page]);
 check($template->toStoredValue() === '', 'Chip editor does not pin inherited patterns');
 check($template->toArray()['type'] === 'timfeskens-seo-template', 'Dedicated template field registered');
 $cropParent = $page->parent()->clone(['content' => ['metaInherit' => 'cropOgImage', 'cropOgImage' => 'false']]);

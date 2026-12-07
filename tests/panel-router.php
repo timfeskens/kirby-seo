@@ -38,6 +38,7 @@ if (!is_file($root . '/content/social.png')) {
     imagefill($image, 0, 0, imagecolorallocate($image, 75, 120, 190));
     imagepng($image, $root . '/content/social.png');
 }
+$_SERVER['SCRIPT_NAME'] = '/index.php';
 $kirby = new Kirby\Cms\App([
     'roots' => ['index' => $root],
     'urls' => ['index' => 'http://' . $_SERVER['HTTP_HOST']],

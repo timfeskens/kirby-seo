@@ -1,6 +1,8 @@
-.k-sections:has(> .k-column > .k-section-name-seoSearch) { container: tf-seo-layout / inline-size; }
+.k-sections:has(> .k-column > .k-section-name-seoSearch),
+.k-model-form > .k-grid:has(.tf-seo-previews) { container: tf-seo-layout / inline-size; }
 @container tf-seo-layout (max-width: 55rem) {
-  .k-sections > .k-column { grid-column: 1 / -1; }
+  .k-sections > .k-column,
+  .k-model-form > .k-grid > .k-column { grid-column: 1 / -1; }
 }
 .tf-seo-previews { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .tf-seo-card { background: var(--color-background); border: 1px solid var(--color-border); border-radius: .375rem; padding: 1rem; overflow-wrap: anywhere; }

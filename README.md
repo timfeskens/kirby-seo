@@ -1,6 +1,6 @@
 # Kirby SEO
 
-SEO settings, live previews and search reports for **Kirby 5.6+ and PHP 8.4+**.
+SEO settings, live previews and search reports for **Kirby 5.6.1+ or Kirby 6, with PHP 8.4+**.
 MIT licensed. No plugin license key, telemetry or visitor tracking. Kirby itself
 still requires a license for public use.
 
@@ -24,7 +24,7 @@ without external services. The separate legacy Traffic plugin is not required.
 
 ```sh
 composer config repositories.timfeskens-seo vcs https://github.com/timfeskens/kirby-seo
-composer require timfeskens/kirby-seo:^0.1
+composer require timfeskens/kirby-seo:^0.2
 ```
 
 Composer installs the plugin in `site/plugins/timfeskens-seo`. Commit your

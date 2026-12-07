@@ -30,6 +30,7 @@ if (!is_file($root . '/content/site.txt')) file_put_contents($root . '/content/s
 foreach (['home', 'error'] as $slug) {
     if (!is_file($root . '/content/' . $slug . '/default.txt')) file_put_contents($root . '/content/' . $slug . '/default.txt', 'Title: ' . ucfirst($slug));
 }
+$_SERVER['SCRIPT_NAME'] = '/index.php';
 $kirby = new Kirby\Cms\App([
     'roots' => ['index' => $root], 'urls' => ['index' => 'http://' . $_SERVER['HTTP_HOST']],
     'options' => [
@@ -70,5 +71,4 @@ if ($path === '/fixture/error') {
     echo 'ok';
     return;
 }
-$_SERVER['SCRIPT_NAME'] = '/index.php';
 echo $kirby->render();

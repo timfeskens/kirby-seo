@@ -7,10 +7,11 @@ const { spawn } = require('node:child_process');
 const os = require('node:os');
 
 const root = path.resolve(__dirname, '..');
+const kirby6 = fs.existsSync(path.join(root, 'kirby/panel/dist/js/vue.esm-browser.js'));
 const server = http.createServer((req, res) => {
   const files = {
-    '/vue.js': 'kirby/panel/dist/js/vue.esm.browser.js',
-    '/index.js': 'index.js',
+    '/vue.js': kirby6 ? 'kirby/panel/dist/js/vue.esm-browser.js' : 'kirby/panel/dist/js/vue.esm.browser.js',
+    '/index.js': kirby6 ? 'panel/index.js' : 'index.js',
     '/index.css': 'index.css',
     '/plugins.js': 'kirby/panel/dist/js/plugins.js',
   };
@@ -21,22 +22,19 @@ const server = http.createServer((req, res) => {
   res.setHeader('Content-Type', 'text/html');
   res.end(`<!doctype html><html lang="nl"><head><link rel="stylesheet" href="/index.css"></head><body><div id="app"></div>
     <script type="importmap">{"imports":{"vue":"/vue.js"}}</script><script type="module">
-    import Vue from '/vue.js';
+    import * as runtime from '/vue.js';
+    const Vue = runtime.default;
+    const kirby6 = ${kirby6};
     await import('/plugins.js');
     await import('/index.js');
-    for (const [name, component] of Object.entries(window.panel.plugins.components)) {
-      if (!component.extends) Vue.component(name, component);
-    }
-    Vue.component('k-field', {render(h) { return h('div', this.$slots.default); }});
-    Vue.component('k-button', {props: ['disabled'], render(h) {return h('button', {attrs: {disabled: this.disabled}, on: {click: () => this.$emit('click')}}, this.$slots.default); }});
      window.calls = [];
      window.delays = {};
       window.ahrefsResult = null;
       window.gscResult = null;
-    const form = Vue.observable({changes: {metatitle: 'First', metadescription: 'Description'}});
+    const form = (kirby6 ? runtime.reactive : Vue.observable)({changes: {metatitle: 'First', metadescription: 'Description'}});
     window.form = form;
-    Vue.prototype.$panel = {translation: {code: 'nl'}, content: {version: () => form.changes}};
-    Vue.prototype.$api = {async post(url, data) {
+    const panel = {translation: {code: 'nl'}, content: {version: () => form.changes}};
+    const api = {async post(url, data) {
         window.calls.push({url, data});
         if (window.delays[url]) await new Promise(resolve => {window.delays[url].push(resolve);});
         if (url.endsWith('/data/ahrefs')) return window.ahrefsResult || {status: 'connected', metrics: {org_keywords: 7, org_traffic: 42}, date: '2026-10-25'};
@@ -45,9 +43,22 @@ const server = http.createServer((req, res) => {
       const title = data.content.metatitle || 'Default';
        return {title, canonical: 'https://example.test/page', tags: {'og:title': title, 'og:site_name': 'Example', 'og:description': 'Facebook description', 'twitter:title': 'Twitter title', 'twitter:description': 'Twitter description', 'twitter:card': 'summary', description: data.content.metadescription, robots: 'noindex'}};
     }};
-    window.app = new Vue({el: '#app',
-      render(h) { return h('div', [h('k-timfeskens-seo-preview-field', {props: {label: 'SEO', ai: true, endpoints: {field: 'pages/test/fields/seopreview'}, preview: {title: 'Initial', canonical: 'https://example.test/page', tags: {description: 'Initial description', robots: 'noindex'}}}}), h('k-timfeskens-seo-analytics-field', {props: {providers: ['searchConsole', 'ahrefs'], endpoints: {field: 'pages/test/fields/seoanalytics'}}})]); }
-    });
+    const components = window.panel.plugins.components;
+    const preview = {label: 'SEO', ai: true, endpoints: {field: 'pages/test/fields/seopreview'}, preview: {title: 'Initial', canonical: 'https://example.test/page', tags: {description: 'Initial description', robots: 'noindex'}}};
+    const analytics = {providers: ['searchConsole', 'ahrefs'], endpoints: {field: 'pages/test/fields/seoanalytics'}};
+    if (kirby6) {
+      const { createApp, h } = runtime;
+      const app = createApp({data: () => ({preview}), render() { return h('div', [h(components['k-timfeskens-seo-preview-field'], {ref: 'preview', ...this.preview}), h(components['k-timfeskens-seo-analytics-field'], {ref: 'analytics', ...analytics})]); }});
+      Object.assign(app.config.globalProperties, {$panel: panel, $api: api});
+      app.component('k-field', {render() { return h('div', this.$slots.default?.()); }});
+      app.component('k-button', {props: ['disabled'], render() { return h('button', {disabled: this.disabled}, this.$slots.default?.()); }});
+      window.app = app.mount('#app');
+    } else {
+      Object.assign(Vue.prototype, {$panel: panel, $api: api});
+      Vue.component('k-field', {render(h) { return h('div', this.$slots.default); }});
+      Vue.component('k-button', {props: ['disabled'], render(h) {return h('button', {attrs: {disabled: this.disabled}, on: {click: () => this.$emit('click')}}, this.$slots.default); }});
+      window.app = new Vue({el: '#app', data: () => ({preview}), render(h) { return h('div', [h(components['k-timfeskens-seo-preview-field'], {ref: 'preview', props: this.preview}), h(components['k-timfeskens-seo-analytics-field'], {ref: 'analytics', props: analytics})]); }});
+    }
     </script></body></html>`);
 });
 
@@ -86,7 +97,7 @@ const server = http.createServer((req, res) => {
     const ahrefs = page.getByRole('region', {name: 'Ahrefs', exact: true});
     await page.evaluate(() => {
       window.delays['pages/test/fields/seoanalytics/data/ahrefs'] = [];
-      window.app.$children[1].load('ahrefs');
+      window.app.$refs.analytics.load('ahrefs');
     });
     await ahrefs.getByRole('status', {name: 'Rapporten laden'}).waitFor();
     await page.evaluate(() => {
@@ -98,12 +109,12 @@ const server = http.createServer((req, res) => {
     await page.evaluate(() => {
       delete window.delays['pages/test/fields/seoanalytics/data/ahrefs'];
       window.ahrefsResult = {status: 'credentials', mode: 'free'};
-      window.app.$children[1].load('ahrefs');
+      window.app.$refs.analytics.load('ahrefs');
     });
      await ahrefs.getByRole('link', {name: 'Gratis API-sleutel aanmaken'}).waitFor();
      await page.evaluate(() => {
        window.gscResult = {status: 'error', reason: 'apiDisabled', admin: true};
-       window.app.$children[1].load('searchConsole');
+       window.app.$refs.analytics.load('searchConsole');
      });
      await queries.getByText(/Opnieuw verbinden schakelt de API niet in/).waitFor();
      assert.equal(await queries.getByRole('link', {name: 'Search Console API inschakelen'}).getAttribute('href'), 'https://console.cloud.google.com/apis/library/searchconsole.googleapis.com');
@@ -146,9 +157,9 @@ async function previewLoading(page) {
   const endpoint = 'pages/test/fields/seopreview/preview';
   await page.evaluate(url => {
     window.delays[url] = [];
-    const preview = window.app.$children[0];
+    const preview = window.app.$refs.preview;
     preview.current = null;
-    preview.$props.preview = null;
+    window.app.preview.preview = null;
     preview.refresh();
   }, endpoint);
   assert.equal(await page.getByRole('status', {name: 'Voorbeeld laden'}).count(), 3, 'Each preview has an initial loading skeleton');
@@ -212,7 +223,7 @@ async function realPanel(browser, analytics = false) {
     await page.getByRole('heading', {name: 'Sociale profielen', exact: true}).waitFor();
     assert.equal(await page.getByText(/Overnemen/).count(), 0, 'Global settings have no inheritance option');
     for (const name of ['robotsindex', 'robotsfollow', 'robotsimageindex', 'robotssnippet']) {
-      assert.equal(await page.locator(`select[name="${name}"] option[value="default"]`).innerText(), ' Automatisch ', 'Global robots automatic label');
+      assert.equal((await page.locator(`select[name="${name}"] option[value="default"]`).innerText()).trim(), 'Automatisch', 'Global robots automatic label');
     }
     await responsiveLayout(page, 'site');
     for (const [name, expected] of [['metatemplate', '{{ title }} - {{ site.title }}'], ['ogtemplate', '{{ title }}'], ['ogsitename', '{{ site.title }}']]) {
@@ -355,8 +366,10 @@ async function responsiveLayout(page, model) {
         const box = node.getBoundingClientRect();
         return {x: box.x, y: box.y, width: box.width, bottom: box.bottom, right: box.right};
       };
-      const settings = document.querySelector('.k-section-name-seoSearch').closest('.k-column');
-      const previews = document.querySelector('.tf-seo-previews').closest('.k-section').closest('.k-column');
+      const settingsField = document.querySelector('.k-field-name-metatemplate');
+      const previewField = document.querySelector('.tf-seo-previews');
+      const settings = settingsField.closest('.k-section')?.closest('.k-column') ?? settingsField.closest('.k-fieldset').parentElement;
+      const previews = previewField.closest('.k-section')?.closest('.k-column') ?? previewField.closest('.k-fieldset').parentElement;
       return {settings: rect(settings), previews: rect(previews), cards: [...document.querySelectorAll('.tf-seo-previews > section')].map(rect), overflow: document.documentElement.scrollWidth > innerWidth};
     });
     assert.equal(layout.overflow, false, `${model} ${width}px: no document overflow`);

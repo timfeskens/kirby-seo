@@ -99,27 +99,28 @@ panel.plugin("timfeskens/seo", {
       methods: {
         async load(provider) {
           if (this.busy[provider]) return;
-          this.$set(this.busy, provider, true);
-          try { this.$set(this.results, provider, await this.$api.post(`${this.endpoints.field}/data/${provider}`)); }
-          catch (_) { this.$set(this.results, provider, { status: "error" }); }
-          finally { this.$set(this.busy, provider, false); }
+          this.busy = { ...this.busy, [provider]: true };
+          try { this.setResult(provider, await this.$api.post(`${this.endpoints.field}/data/${provider}`)); }
+          catch (_) { this.setResult(provider, { status: "error" }); }
+          finally { this.busy = { ...this.busy, [provider]: false }; }
         },
+        setResult(provider, result) { this.results = { ...this.results, [provider]: result }; },
         async connect() {
           try { const response = await this.$api.post(`${this.endpoints.field}/connect`); window.location.assign(response.url); }
-          catch (_) { this.$set(this.results, "searchConsole", { status: "error" }); }
+          catch (_) { this.setResult("searchConsole", { status: "error" }); }
         },
         async select() {
           try { await this.$api.post(`${this.endpoints.field}/property`, { property: this.property }); await this.load("searchConsole"); }
-          catch (_) { this.$set(this.results, "searchConsole", { status: "error" }); }
+          catch (_) { this.setResult("searchConsole", { status: "error" }); }
         },
         async properties() {
-          try { this.$set(this.results, "searchConsole", await this.$api.post(`${this.endpoints.field}/properties`)); }
-          catch (_) { this.$set(this.results, "searchConsole", { status: "error" }); }
+          try { this.setResult("searchConsole", await this.$api.post(`${this.endpoints.field}/properties`)); }
+          catch (_) { this.setResult("searchConsole", { status: "error" }); }
         },
         async disconnect() {
           if (!window.confirm(this.nl ? "Google Search Console loskoppelen?" : "Disconnect Google Search Console?")) return;
           try { await this.$api.post(`${this.endpoints.field}/disconnect`); await this.load("searchConsole"); }
-          catch (_) { this.$set(this.results, "searchConsole", { status: "error" }); }
+          catch (_) { this.setResult("searchConsole", { status: "error" }); }
         },
         format(value, metric) { return new Intl.NumberFormat(this.nl ? "nl-NL" : "en", metric === "ctr" ? { style: "percent", maximumFractionDigits: 1 } : { maximumFractionDigits: metric === "position" ? 1 : 0 }).format(value); },
       },

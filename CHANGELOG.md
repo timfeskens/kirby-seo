@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 — 2026-12-07
+
+- Support Kirby 6's form API and Vue 3 Panel, including the global SEO editor,
+  live previews and Search Console dashboard. Existing SEO content and field
+  names are preserved, and the same release still supports Kirby 5.6.1+.
+
 ## 0.1.17 — 2026-10-29
 
 - Place the global SEO title, save button and unsaved-changes indicator in a

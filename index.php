@@ -3,27 +3,35 @@
 declare(strict_types=1);
 
 use Kirby\Cms\Page;
+use Kirby\Data\Json;
+use Kirby\Data\Yaml;
 use Kirby\Http\Response;
 use TimFeskens\Seo\Endpoints;
-use TimFeskens\Seo\Integrations;
-use TimFeskens\Seo\Preview;
-use TimFeskens\Seo\Seo;
-use TimFeskens\Seo\Analytics;
-use TimFeskens\Seo\SearchConsole;
+use TimFeskens\Seo\Fields\AnalyticsField;
+use TimFeskens\Seo\Fields\MetaSelectField;
+use TimFeskens\Seo\Fields\MetaTextField;
+use TimFeskens\Seo\Fields\MetaTextareaField;
+use TimFeskens\Seo\Fields\MetaToggleField;
+use TimFeskens\Seo\Fields\PreviewField;
 use TimFeskens\Seo\GlobalSettings;
+use TimFeskens\Seo\Integrations;
+use TimFeskens\Seo\SearchConsole;
+use TimFeskens\Seo\Seo;
 
 // Manual installation is supported as well as Composer.
 spl_autoload_register(static function (string $class): void {
     $prefix = 'TimFeskens\\Seo\\';
     if (str_starts_with($class, $prefix)) {
-        $file = __DIR__ . '/src/' . substr($class, strlen($prefix)) . '.php';
+        $file = __DIR__ . '/src/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
         if (is_file($file)) {
             require_once $file;
         }
     }
 });
 
-Kirby::plugin('timfeskens/seo', [
+$kirby6 = version_compare(Kirby::version(), '6.0.0', '>=');
+
+$extensions = [
     'options' => [
         'canonicalBase' => null,
         'canonicalUrl' => null,
@@ -74,7 +82,13 @@ Kirby::plugin('timfeskens/seo', [
         'fields/seo-robots' => __DIR__ . '/blueprints/fields/robots.yml',
         'fields/seo-robots-global' => __DIR__ . '/blueprints/fields/robots-global.yml',
         'sections/seo-search' => __DIR__ . '/blueprints/sections/search.yml',
-        'sections/seo-social' => __DIR__ . '/blueprints/sections/social.yml',
+        'sections/seo-social' => static function () use ($kirby6): array {
+            $section = Yaml::read(__DIR__ . '/blueprints/sections/social.yml');
+            if ($kirby6) {
+                $section['fields']['ogImage']['type'] = 'filepicker';
+            }
+            return $section;
+        },
         'sections/seo-robots' => __DIR__ . '/blueprints/sections/robots.yml',
         'sections/seo-robots-site' => __DIR__ . '/blueprints/sections/robots-site.yml',
         'sections/seo-profiles' => __DIR__ . '/blueprints/sections/profiles.yml',
@@ -83,106 +97,15 @@ Kirby::plugin('timfeskens/seo', [
     'pageMethods' => [
         'seo' => function (): array { return Seo::metadata($this); },
     ],
-    'fields' => [
-        'timfeskens-seo-template' => [
-            'extends' => 'text',
-            'save' => function ($value) { return Preview::stored($this->model(), $this->name(), $value); },
-            'computed' => [
-                'default' => function () { return Preview::default($this->model(), $this->name()); },
-                'placeholder' => function () { return Preview::default($this->model(), $this->name()); },
-                'value' => function () { return $this->value !== '' && $this->value !== null ? $this->value : Preview::default($this->model(), $this->name()); },
-            ],
-        ],
-        'timfeskens-seo-analytics' => [
-            'save' => false,
-            'computed' => [
-                'providers' => fn (): array => Analytics::providers(),
-            ],
-            'api' => function (): array {
-                $model = $this->model();
-                return [
-                    ['pattern' => 'data/(:alpha)', 'method' => 'POST', 'action' => fn (string $provider): array => Analytics::data($model, $provider)],
-                    ['pattern' => 'connect', 'method' => 'POST', 'action' => fn (): array => ['url' => SearchConsole::connect()]],
-                    ['pattern' => 'properties', 'method' => 'POST', 'action' => fn (): array => SearchConsole::availableProperties()],
-                    ['pattern' => 'property', 'method' => 'POST', 'action' => function (): array {
-                        SearchConsole::selectProperty((string)kirby()->request()->get('property', ''));
-                        return ['ok' => true];
-                    }],
-                    ['pattern' => 'disconnect', 'method' => 'POST', 'action' => function (): array {
-                        SearchConsole::disconnect();
-                        return ['ok' => true];
-                    }],
-                ];
-            },
-        ],
-        'timfeskens-seo-text' => [
-            'extends' => 'text',
-            'save' => function ($value) { return Preview::stored($this->model(), $this->name(), $value); },
-            'computed' => [
-                'default' => function () { return Preview::default($this->model(), $this->name()); },
-                'placeholder' => function () { return Preview::default($this->model(), $this->name()); },
-                'value' => function () { return $this->value !== '' && $this->value !== null ? $this->value : Preview::default($this->model(), $this->name()); },
-                'help' => function () { return $this->help ? $this->kirby()->kirbytext($this->help) : null; },
-            ],
-        ],
-        'timfeskens-seo-textarea' => [
-            'extends' => 'textarea',
-            'save' => function ($value) { return Preview::stored($this->model(), $this->name(), $value); },
-            'computed' => [
-                'default' => function () { return Preview::default($this->model(), $this->name()); },
-                'placeholder' => function () { return Preview::default($this->model(), $this->name()); },
-                'value' => function () { return $this->value !== '' && $this->value !== null ? $this->value : Preview::default($this->model(), $this->name()); },
-            ],
-        ],
-        'timfeskens-seo-select' => [
-            'extends' => 'select',
-            // Kirby's component inheritance resolves one level only; select itself extends radio.
-            'mixins' => ['options'],
-            'computed' => [
-                'default' => function () { return $this->sanitizeOption($this->default); },
-                'value' => function () { return $this->sanitizeOption($this->value) ?? $this->default(); },
-            ],
-        ],
-        'timfeskens-seo-toggle' => [
-            'extends' => 'toggle',
-            'methods' => ['emptyValue' => function () { return null; }],
-            'computed' => [
-                'value' => function () { return $this->value !== '' && $this->value !== null ? $this->toBool($this->value) : $this->default(); },
-            ],
-        ],
-        'timfeskens-seo-preview' => [
-            'save' => false,
-            'computed' => [
-                'ai' => fn (): bool => Seo::option('ai.enabled', false) === true,
-            ],
-            'api' => function (): array {
-                $model = $this->model();
-                return [
-                    [
-                        'pattern' => 'preview',
-                        'method' => 'POST',
-                        'action' => function () use ($model): array {
-                            $data = kirby()->request()->get('content', []);
-                            if (!is_array($data)) {
-                                $data = [];
-                            }
-                            return Preview::metadata($model, $data);
-                        },
-                    ],
-                    [
-                        'pattern' => 'suggest',
-                        'method' => 'POST',
-                        'action' => function () use ($model): array {
-                            if (!$model instanceof Page) {
-                                throw new RuntimeException('Suggestions are available for pages only.');
-                            }
-                            return Integrations::suggest($model);
-                        },
-                    ],
-                ];
-            },
-        ],
-    ],
+    'fields' => $kirby6 ? [
+        'timfeskens-seo-template' => MetaTextField::class,
+        'timfeskens-seo-analytics' => AnalyticsField::class,
+        'timfeskens-seo-text' => MetaTextField::class,
+        'timfeskens-seo-textarea' => MetaTextareaField::class,
+        'timfeskens-seo-select' => MetaSelectField::class,
+        'timfeskens-seo-toggle' => MetaToggleField::class,
+        'timfeskens-seo-preview' => PreviewField::class,
+    ] : require __DIR__ . '/src/Fields/legacy.php',
     'routes' => function (): array {
         $routes = [];
         if (SearchConsole::configured()) {
@@ -220,4 +143,11 @@ Kirby::plugin('timfeskens/seo', [
         },
         'page.delete:before' => function (Page $page): void { Integrations::enqueue($page); },
     ],
-]);
+];
+
+if ($kirby6) {
+    // Kirby 6 imports the module and stylesheet from the plugin root.
+    Kirby::plugin('timfeskens/seo', $extensions, info: Json::read(__DIR__ . '/composer.json'), root: __DIR__ . '/panel');
+} else {
+    Kirby::plugin('timfeskens/seo', $extensions);
+}

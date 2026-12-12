@@ -39,6 +39,7 @@ $kirby = new Kirby\Cms\App([
     'roots' => ['index' => $root], 'urls' => ['index' => 'http://' . $_SERVER['HTTP_HOST']],
     'options' => [
         'debug' => true, 'panel.install' => false, 'api.allowImpersonation' => true,
+        'timfeskens.seo.canonicalBase' => 'https://example.test',
         'timfeskens.seo.searchConsole.credentials' => is_file($root . '/configured') ? ['client_id' => 'fixture', 'client_secret' => 'fixture-secret'] : null,
         'timfeskens.seo.searchConsole.tokenPath' => $root . '-google.json',
         'timfeskens.seo.analyticsTransport' => static function ($url, $options) use ($root): array {

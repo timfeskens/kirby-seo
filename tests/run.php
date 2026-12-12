@@ -332,15 +332,21 @@ check(SearchConsole::callback()->code() === 302, 'Valid OAuth callback connects'
 check((fileperms($tokenPath) & 0777) === 0600, 'Tokens stored with private permissions');
 check($kirby->session()->get('timfeskens.seo.oauth') === null, 'OAuth state consumed');
 check(SearchConsole::callback()->code() === 400, 'OAuth callback replay rejected');
-check(Analytics::data($page, 'searchConsole')['status'] === 'property', 'Property selection required, never picks unrelated property');
+$matches = [
+    ['https://example.test/', ['sc-domain:other.test'], null],
+    ['https://example.test/', ['sc-domain:example.test', 'https://example.test/'], 'https://example.test/'],
+    ['https://www.example.test/blog/', ['sc-domain:example.test'], 'sc-domain:example.test'],
+    ['https://notexample.test/', ['sc-domain:example.test'], null],
+    ['https://example.test/blog/', ['https://example.test/', 'https://example.test/blog/'], 'https://example.test/blog/'],
+    ['https://example.test/blog/', ['https://example.test/blogger/', 'http://example.test/'], null],
+];
+foreach ($matches as [$url, $properties, $expected]) check(SearchConsole::matchProperty($url, $properties) === $expected, 'Automatic property match respects scheme, host and path boundaries');
+check(Analytics::data($page, 'searchConsole')['status'] === 'connected', 'Current website property matches automatically');
 $before = count($requests);
 Analytics::data($page, 'searchConsole');
-check(count($requests) === $before, 'Property list cached while awaiting selection');
-try { SearchConsole::selectProperty('sc-domain:unrelated.test'); check(false, 'Unknown property rejected'); }
-catch (RuntimeException) { check(true, 'Unknown property rejected'); }
-SearchConsole::selectProperty('sc-domain:example.test');
+check(count($requests) === $before, 'Property list and report cached');
 $result = Analytics::data($page, 'searchConsole');
-check($result['rows'][0]['clicks'] === 5.0, 'Search query metrics returned');
+check((float)$result['rows'][0]['clicks'] === 5.0, 'Search query metrics returned');
 $queryRequest = array_values(array_filter($requests, fn ($r) => str_contains($r[0], '/searchAnalytics/query')))[0];
 $body = json_decode($queryRequest[1]['data'], true);
 check($body['dimensionFilterGroups'][0]['filters'][0]['expression'] === Seo::canonical($page), 'Page query uses canonical URL');
@@ -351,7 +357,8 @@ check(count($requests) === $before, 'Search Console queries cached');
 check(!str_contains(json_encode($result), 'test-secret') && !str_contains(json_encode($result), 'test-access'), 'No OAuth secrets in Panel response');
 $siteResult = Analytics::data($kirby->site(), 'searchConsole');
 $siteQuery = json_decode(end($requests)[1]['data'], true);
-check(!isset($siteQuery['dimensionFilterGroups']), 'Site query is property-wide');
+check($siteQuery['dimensionFilterGroups'][0]['filters'][0]['operator'] === 'includingRegex', 'Site query is scoped to current installation');
+check($result['consoleUrl'] === 'https://search.google.com/search-console?resource_id=sc-domain%3Aexample.test', 'External link opens matched property');
 $before = count($requests);
 $report = SearchConsole::report(7);
 check($report['status'] === 'connected' && count($report['daily']) === 7, 'Sidebar dashboard returns inclusive daily series');
@@ -381,7 +388,7 @@ $tokens = json_decode(file_get_contents($tokenPath), true);
 $tokens['expires_at'] = 0;
 file_put_contents($tokenPath, json_encode($tokens));
 $kirby->cache('timfeskens.seo')->remove('analytics-' . hash('sha256', 'gsc-properties:' . $tokens['connection']));
-SearchConsole::selectProperty('sc-domain:example.test');
+SearchConsole::report();
 check(json_decode(file_get_contents($tokenPath), true)['expires_at'] > time(), 'Expired access token refreshed');
 $failure = \TimFeskens\Seo\AnalyticsException::response(['error' => ['message' => 'sensitive provider message', 'errors' => [['reason' => 'accessNotConfigured']]]], 403);
 check($failure->reason === 'apiDisabled' && !str_contains($failure->getMessage(), 'sensitive'), 'Disabled API is classified without exposing provider messages');

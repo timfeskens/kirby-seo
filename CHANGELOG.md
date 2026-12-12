@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 — 2026-12-12
+
+- Move the Google Search Console dashboard to `/panel/search-console`, freeing `/panel/traffic` for Traffic v0.2.0+.
+- Automatically match accessible URL-prefix/domain properties to this site's canonical base; scope aggregate queries to this installation.
+- Remove manual property selection from the dashboard, page reports and their APIs. Saved/configured property overrides no longer select unrelated sites; existing tokens remain valid.
+- Add a visible **Open in Google Search Console** link targeting the matched property.
+
 ## 0.2.0 — 2026-12-07
 
 - Support Kirby 6's form API and Vue 3 Panel, including the global SEO editor,

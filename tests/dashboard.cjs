@@ -80,11 +80,11 @@ const {spawn} = require('node:child_process');
     const arbitrary = await page.evaluate(async () => await window.panel.api.patch('seo/global', {content: {metadescription: 'Updated in sidebar', email: 'attacker@example.test', title: 'Changed'}}));
     assert.match(fs.readFileSync(path.join(temporary, 'content/site.txt'), 'utf8'), /keep@example.test/, 'Non-SEO content preserved');
     assert.doesNotMatch(fs.readFileSync(path.join(temporary, 'content/site.txt'), 'utf8'), /attacker@example.test|Title: Changed/, 'Save endpoint ignores non-SEO keys');
-    await page.getByRole('link', {name: 'Verkeer', exact: true}).click();
+    await page.getByRole('link', {name: 'Google Search Console', exact: true}).click();
     await page.getByRole('status').filter({hasText: 'automatisch beschikbaar'}).waitFor();
     assert.equal(await page.getByRole('button', {name: 'Vernieuwen', exact: true}).count(), 0);
     assert.equal(await page.getByRole('button', {name: 'Ontkoppelen', exact: true}).count(), 0);
-    assert.equal(await page.getByRole('link', {name: 'Open Google Search Console', exact: true}).getAttribute('data-variant'), 'filled');
+    assert.equal(await page.getByRole('link', {name: 'Open in Google Search Console', exact: true}).getAttribute('data-variant'), 'filled');
     assert.equal(await page.getByRole('link', {name: 'Verkeer (deprecated)', exact: true}).count(), 0, 'No traffic dependency');
     await page.request.get(`${base}/fixture/connect`);
     await page.reload();
@@ -95,7 +95,7 @@ const {spawn} = require('node:child_process');
     assert.equal(await page.evaluate(() => window.pwned), undefined);
     for (const days of [7, 90, 30]) {
       await page.getByRole('link', {name: `Laatste ${days} dagen`, exact: true}).click();
-      await page.waitForURL(`**/panel/traffic/${days}`);
+      await page.waitForURL(`**/panel/search-console/${days}`);
       assert.equal(await page.getByRole('region', {name: 'Per dag', exact: true}).locator('tbody tr').count(), days);
     }
     for (const width of [1440, 390, 375]) {
@@ -112,12 +112,8 @@ const {spawn} = require('node:child_process');
         await page.screenshot({path: path.join(process.env.SEO_SCREENSHOTS, `seo-traffic-${width}.png`), fullPage: true});
       }
     }
-    await page.getByRole('button', {name: 'Property kiezen', exact: true}).click();
-    await page.getByLabel('Search Console-property', {exact: true}).selectOption('sc-domain:example.test');
-    await Promise.all([
-      page.waitForNavigation({waitUntil: 'load'}),
-      page.getByRole('button', {name: 'Property opslaan', exact: true}).click(),
-    ]);
+    assert.equal(await page.getByRole('button', {name: 'Property kiezen', exact: true}).count(), 0);
+    assert.equal(await page.getByRole('link', {name: 'Open in Google Search Console', exact: true}).getAttribute('href'), 'https://search.google.com/search-console?resource_id=sc-domain%3Aexample.test');
     await page.getByRole('heading', {name: 'Zoekopdrachten', exact: true}).waitFor();
     await page.request.get(`${base}/fixture/error`);
     await page.reload();

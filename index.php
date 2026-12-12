@@ -46,7 +46,7 @@ $extensions = [
         'llms' => ['enabled' => false, 'include' => null, 'markdown' => null],
         'ai' => ['enabled' => false, 'source' => null, 'provider' => null],
         'indexnow' => ['enabled' => false, 'key' => null],
-        'searchConsole' => ['credentials' => null, 'tokenPath' => null, 'property' => null],
+        'searchConsole' => ['credentials' => null, 'tokenPath' => null],
         'ahrefs' => ['enabled' => false, 'apiKey' => null, 'mode' => 'free'],
     ],
     'areas' => [
@@ -65,12 +65,12 @@ $extensions = [
                 'action' => fn () => ['component' => 'timfeskens-global-seo-view', 'title' => 'Global SEO settings', 'props' => GlobalSettings::data()],
             ]],
         ],
-        'traffic' => fn () => [
-            'label' => 'Verkeer', 'icon' => 'chart', 'link' => 'traffic',
+        'search-console' => fn () => [
+            'label' => 'Google Search Console', 'icon' => 'search', 'link' => 'search-console',
             'menu' => kirby()->user()?->isAdmin() === true,
             'views' => [[
-                'pattern' => 'traffic/(:num?)',
-                'action' => fn ($days = '30') => ['component' => 'timfeskens-search-console-view', 'title' => 'Verkeer · Google Search Console', 'props' => ['report' => SearchConsole::report((int)$days)]],
+                'pattern' => 'search-console/(:num?)',
+                'action' => fn ($days = '30') => ['component' => 'timfeskens-search-console-view', 'title' => 'Google Search Console', 'props' => ['report' => SearchConsole::report((int)$days)]],
             ]],
         ],
     ],

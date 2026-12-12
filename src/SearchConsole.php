@@ -117,7 +117,7 @@ final class SearchConsole
                 throw new RuntimeException('Missing refresh token. Reconnect with consent.');
             }
             self::save(['access_token' => $tokens['access_token'], 'refresh_token' => $tokens['refresh_token'], 'expires_at' => time() + (int)$tokens['expires_in'], 'connection' => bin2hex(random_bytes(16))]);
-            return Response::redirect(rtrim($kirby->url('panel'), '/') . (($pending['traffic'] ?? false) === true ? '/traffic' : '/seo'));
+            return Response::redirect(rtrim($kirby->url('panel'), '/') . (($pending['traffic'] ?? false) === true ? '/search-console' : '/seo'));
         } catch (\Throwable) {
             return new Response('Google Search Console connection failed. Return to the Panel and try connecting again.', 'text/plain', 400, ['Cache-Control' => 'no-store', 'Referrer-Policy' => 'no-referrer']);
         }
@@ -159,26 +159,42 @@ final class SearchConsole
             'https://www.googleapis.com/webmasters/v3/sites',
             ['method' => 'GET', 'headers' => ['Authorization' => 'Bearer ' . self::accessToken()]],
         ), 5);
-        return array_values(array_filter(array_column($result['siteEntry'] ?? [], 'siteUrl'), 'is_string'));
+        $entries = array_filter($result['siteEntry'] ?? [], static fn ($entry) => ($entry['permissionLevel'] ?? '') !== 'siteUnverifiedUser');
+        return array_values(array_filter(array_column($entries, 'siteUrl'), 'is_string'));
     }
 
-    public static function selectProperty(string $property): void
+    /** Match only properties covering this installation, never a saved unrelated site. */
+    public static function matchProperty(string $siteUrl, array $properties): ?string
     {
-        Analytics::authorize(admin: true);
-        self::requireConfiguration();
-        if (!in_array($property, self::properties(), true)) {
-            throw new RuntimeException('Select a property available to this Google account.');
+        $site = parse_url($siteUrl);
+        if (!is_array($site) || !in_array($site['scheme'] ?? '', ['https', 'http'], true) || empty($site['host'])) return null;
+        $base = rtrim($siteUrl, '/') . '/';
+        $prefixes = $domains = [];
+        foreach ($properties as $property) {
+            if (!is_string($property)) continue;
+            if (str_starts_with($property, 'sc-domain:')) {
+                $domain = strtolower(substr($property, 10));
+                $host = strtolower($site['host']);
+                if ($domain !== '' && ($host === $domain || str_ends_with($host, '.' . $domain))) $domains[] = $property;
+                continue;
+            }
+            $prefix = parse_url($property);
+            if (!is_array($prefix) || ($prefix['scheme'] ?? '') !== $site['scheme'] || strtolower($prefix['host'] ?? '') !== strtolower($site['host']) || ($prefix['port'] ?? null) !== ($site['port'] ?? null)) continue;
+            if (str_starts_with($base, rtrim($property, '/') . '/')) $prefixes[] = $property;
         }
-        $tokens = self::tokens();
-        $tokens['property'] = $property;
-        self::save($tokens);
+        usort($prefixes, static fn ($a, $b) => strlen($b) <=> strlen($a));
+        usort($domains, static fn ($a, $b) => strlen($b) <=> strlen($a));
+        return $prefixes[0] ?? $domains[0] ?? null;
     }
 
-    public static function availableProperties(): array
+    private static function siteUrl(): string
     {
-        Analytics::authorize(admin: true);
-        self::requireConfiguration();
-        return ['status' => 'property', 'admin' => true, 'properties' => self::properties()];
+        return rtrim(Seo::canonicalDefault(App::instance()->site()->homePage()), '/') . '/';
+    }
+
+    private static function siteFilter(): array
+    {
+        return ['dimensionFilterGroups' => [['filters' => [['dimension' => 'page', 'operator' => 'includingRegex', 'expression' => '^' . preg_quote(self::siteUrl(), '~')]]]]];
     }
 
     public static function disconnect(): void
@@ -201,11 +217,11 @@ final class SearchConsole
         if (empty($tokens['refresh_token'])) {
             return ['status' => 'disconnected', 'admin' => $admin];
         }
-        $property = Seo::option('searchConsole.property') ?: ($tokens['property'] ?? null);
+        $property = self::matchProperty(self::siteUrl(), self::properties());
         if (!$property) {
-            return ['status' => 'property', 'admin' => $admin, 'properties' => $admin ? self::properties() : []];
+            return ['status' => 'property', 'admin' => $admin, 'siteUrl' => self::siteUrl()];
         }
-        return ['status' => 'connected', 'admin' => $admin, 'property' => $property];
+        return ['status' => 'connected', 'admin' => $admin, 'property' => $property, 'consoleUrl' => 'https://search.google.com/search-console?resource_id=' . rawurlencode($property)];
     }
 
     public static function data(ModelWithContent $model): array
@@ -218,6 +234,8 @@ final class SearchConsole
         if ($model instanceof Page) {
             // Exact canonical URL only: path-contains fallbacks mix unrelated pages/domains.
             $body['dimensionFilterGroups'] = [['filters' => [['dimension' => 'page', 'operator' => 'equals', 'expression' => Seo::canonical($model)]]]];
+        } else {
+            $body += self::siteFilter();
         }
         $rows = Analytics::cached('gsc:' . ($tokens['connection'] ?? hash('sha256', $tokens['refresh_token'])) . ':' . $property . ':' . json_encode($body), static function () use ($property, $body): array {
             $result = Analytics::request('https://www.googleapis.com/webmasters/v3/sites/' . rawurlencode($property) . '/searchAnalytics/query', [
@@ -242,7 +260,7 @@ final class SearchConsole
             $property = $connection['property'];
             $tokens = self::tokens();
             $end = (new \DateTimeImmutable('today', new \DateTimeZone('America/Los_Angeles')))->modify('-3 days');
-            $body = ['startDate' => $end->modify('-' . ($base['days'] - 1) . ' days')->format('Y-m-d'), 'endDate' => $end->format('Y-m-d'), 'type' => 'web', 'dataState' => 'final'];
+            $body = ['startDate' => $end->modify('-' . ($base['days'] - 1) . ' days')->format('Y-m-d'), 'endDate' => $end->format('Y-m-d'), 'type' => 'web', 'dataState' => 'final'] + self::siteFilter();
             $data = Analytics::cached('gsc-dashboard:v1:' . ($tokens['connection'] ?? hash('sha256', $tokens['refresh_token'])) . ':' . $property . ':' . json_encode($body), static function () use ($body, $property): array {
                 $query = static function (array $dimensions, int $limit) use ($body, $property): array {
                     $result = Analytics::request('https://www.googleapis.com/webmasters/v3/sites/' . rawurlencode($property) . '/searchAnalytics/query', [
@@ -278,11 +296,6 @@ final class SearchConsole
         Analytics::authorize(admin: true);
         try {
             if ($action === 'connect') return ['url' => self::connect(traffic: true)];
-            if ($action === 'properties') return self::availableProperties();
-            if ($action === 'property') {
-                self::selectProperty((string)App::instance()->request()->get('property', ''));
-                return ['ok' => true];
-            }
             if ($action === 'disconnect') {
                 self::disconnect();
                 return ['ok' => true];

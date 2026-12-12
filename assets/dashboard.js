@@ -3,17 +3,16 @@ panel.plugin("timfeskens/seo-dashboard", {
   components: {
     "timfeskens-search-console-view": {
       props: { report: Object },
-      data() { return { busy: false, failed: false, properties: null, property: "" }; },
-      watch: { report() { this.properties = null; this.property = ""; this.failed = false; } },
+      data() { return { busy: false, failed: false }; },
+      watch: { report() { this.failed = false; } },
       methods: {
         async manage(action) {
           this.busy = true;
           this.failed = false;
           try {
-            const result = await this.$api.post(`seo/search-console/${action}`, { property: this.property });
+            const result = await this.$api.post(`seo/search-console/${action}`);
             if (result.status === "error") throw new Error();
             if (action === "connect") window.location.assign(result.url);
-            else if (action === "properties") this.properties = result.properties || [];
             else window.location.reload();
           } catch (_) { this.failed = true; }
           finally { this.busy = false; }
@@ -24,7 +23,7 @@ panel.plugin("timfeskens/seo-dashboard", {
             : Number(value).toLocaleString("nl-NL", { maximumFractionDigits: key === "position" ? 1 : 0 });
         },
         button(h, label, action, icon = "refresh") {
-          const theme = action === "connect" || action === "property" ? "positive" : action === "disconnect" ? "negative" : undefined;
+          const theme = action === "connect" ? "positive" : action === "disconnect" ? "negative" : undefined;
           return h("k-button", { props: { icon, variant: "filled", theme, disabled: this.busy }, on: { click: () => this.manage(action) } }, label);
         },
         table(h, title, label, rows) {
@@ -67,34 +66,24 @@ panel.plugin("timfeskens/seo-dashboard", {
         const messages = {
           credentials: "Configureer timfeskens.seo.searchConsole.credentials en een privé tokenPath buiten de webroot. De koppeling wordt automatisch beschikbaar zodra deze zijn ingesteld. Activeer de Search Console API en registreer /__seo/gsc/callback als omleidings-URI.",
           disconnected: "Koppel je Google-account om zoekprestaties te bekijken. We vragen alleen leestoegang tot Search Console.",
-          property: "Selecteer de Search Console-property van deze website. Er wordt nooit automatisch een property gekozen.",
-          error: ({ apiDisabled: "Schakel de Search Console API in voor het Google Cloud-project.", reconnect: "De Google-koppeling is verlopen of ingetrokken. Koppel je account opnieuw.", accessDenied: "Je Google-account heeft geen toegang tot deze property. Controleer de rechten of kies een andere property.", quota: "De Google API-limiet is bereikt. Probeer het later opnieuw." })[r.reason] || "Zoekgegevens zijn tijdelijk niet beschikbaar. Controleer de koppeling en probeer het opnieuw.",
+          property: `Geen toegankelijke Search Console-property gevonden voor ${r.siteUrl || "deze website"}. Voeg deze website toe in Google Search Console en geef het gekoppelde Google-account toegang.`,
+          error: ({ apiDisabled: "Schakel de Search Console API in voor het Google Cloud-project.", reconnect: "De Google-koppeling is verlopen of ingetrokken. Koppel je account opnieuw.", accessDenied: "Je Google-account heeft geen toegang tot deze website. Controleer de rechten in Google Search Console.", quota: "De Google API-limiet is bereikt. Probeer het later opnieuw." })[r.reason] || "Zoekgegevens zijn tijdelijk niet beschikbaar. Controleer de koppeling en probeer het opnieuw.",
         };
-        const properties = this.properties || r.properties;
         const needsConnection = ["credentials", "disconnected"].includes(r.status) || r.reason === "reconnect";
         return h("k-panel-inside", { class: "timfeskens-traffic-view" }, [
-          h("k-header", "Verkeer · Google Search Console"),
+          h("k-header", "Google Search Console"),
           !needsConnection ? h("div", { class: "traffic-actions" }, [
             h("k-button", { props: { icon: "refresh", variant: "filled", disabled: this.busy }, on: { click: () => window.location.reload() } }, "Vernieuwen"),
-            ["connected", "property"].includes(r.status) || r.reason === "accessDenied" ? this.button(h, "Property kiezen", "properties", "settings") : null,
+            h("k-button", { props: { link: r.consoleUrl || "https://search.google.com/search-console", target: "_blank", rel: "noopener noreferrer", icon: "url", variant: "filled" } }, "Open in Google Search Console"),
             ["connected", "property", "error"].includes(r.status) ? this.button(h, "Ontkoppelen", "disconnect", "cancel") : null,
           ]) : null,
           h("nav", { class: "traffic-period", attrs: { "aria-label": "Rapportperiode" } }, [7, 30, 90].map(days =>
-            h("k-link", { props: { to: `traffic/${days}` }, attrs: { "aria-current": r.days === days ? "page" : null } }, `Laatste ${days} dagen`))),
+            h("k-link", { props: { to: `search-console/${days}` }, attrs: { "aria-current": r.days === days ? "page" : null } }, `Laatste ${days} dagen`))),
           h("p", { class: "traffic-intro" }, "Organische Google-zoekresultaten (web), geen websitebezoeken of advertentieverkeer. Google verwerkt gegevens met vertraging; de laatste drie dagen zijn uitgesloten. Datums volgen de Pacific-tijdzone van Search Console. Rapporten worden maximaal een uur gecachet."),
           messages[r.status] ? h("p", { class: "traffic-warning", attrs: { role: "status" } }, messages[r.status]) : null,
           this.failed ? h("p", { class: "traffic-warning", attrs: { role: "alert" } }, "Actie mislukt. Controleer de configuratie en probeer opnieuw.") : null,
           r.status === "disconnected" || (r.status === "error" && r.reason === "reconnect") ? this.button(h, "Koppelen met Google", "connect", "url") : null,
           r.status === "error" && r.reason === "apiDisabled" ? h("a", { attrs: { href: "https://console.cloud.google.com/apis/library/searchconsole.googleapis.com", target: "_blank", rel: "noopener noreferrer" } }, "Search Console API inschakelen") : null,
-          properties ? h("div", { class: "traffic-property" }, [
-            h("label", { attrs: { for: "traffic-property" } }, "Search Console-property"),
-            h("select", { attrs: { id: "traffic-property", disabled: this.busy }, domProps: { value: this.property }, on: { change: event => { this.property = event.target.value; } } }, [
-              h("option", { attrs: { value: "" } }, "Kies een property…"),
-              ...properties.map(property => h("option", { domProps: { value: property } }, property)),
-            ]),
-            this.property ? this.button(h, "Property opslaan", "property", "check") : null,
-            !properties.length ? h("p", { class: "traffic-muted" }, "Dit Google-account heeft geen beschikbare properties.") : null,
-          ]) : null,
           r.status === "connected" ? h("div", [
             h("p", { class: "traffic-intro" }, `${r.property} · ${r.startDate} t/m ${r.endDate}`),
             h("div", { class: "traffic-stats" }, metrics.map(([key, label]) => h("div", [h("strong", this.number(r.totals[key], key)), h("span", label)]))),
@@ -107,7 +96,7 @@ panel.plugin("timfeskens/seo-dashboard", {
             this.table(h, "Per dag", "Datum", r.daily),
             h("p", { class: "traffic-intro" }, "Tabellen tonen maximaal 100 toprijen. Google verbergt sommige zoekopdrachten om privacyredenen; tabelrijen tellen daarom niet altijd op tot het totaal. Totalen en daggrafieken worden afzonderlijk opgevraagd, CTR en positie worden door Google berekend."),
           ]) : null,
-          h("p", { class: "traffic-external" }, [h("k-button", { props: { link: "https://search.google.com/search-console", target: "_blank", rel: "noopener noreferrer", icon: "url", variant: "filled" } }, "Open Google Search Console")]),
+          needsConnection ? h("p", { class: "traffic-external" }, [h("k-button", { props: { link: "https://search.google.com/search-console", target: "_blank", rel: "noopener noreferrer", icon: "url", variant: "filled" } }, "Open in Google Search Console")]) : null,
         ]);
       },
     },

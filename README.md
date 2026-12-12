@@ -36,7 +36,7 @@ and place its contents in `site/plugins/timfeskens-seo`.
 ### 2. Open the sidebar and add page tabs
 
 The plugin automatically adds **SEO** (`/panel/seo`) and **Verkeer**
-(`/panel/traffic`) to the sidebar for administrators. Global defaults are edited
+(`/panel/search-console`) to the sidebar for administrators. Global defaults are edited
 in **SEO**; no change to `site/blueprints/site.yml` is needed. Existing sites can
 remove `seo: tabs/seo-site` from that file: saved SEO values stay in the same site
 content fields and are not moved or rewritten. The blueprint remains available
@@ -114,10 +114,10 @@ The sitemap updates automatically; no cron job or regeneration is needed.
 
 ## Set up Google Search Console (optional)
 
-The **Verkeer** sidebar dashboard shows property-wide clicks, impressions, CTR
+The **Google Search Console** sidebar dashboard shows website clicks, impressions, CTR
 and average position, with four daily charts and tables for queries, pages,
 countries, devices and daily metrics. It is part of **this SEO plugin**, not the
-legacy Traffic plugin, and works without that plugin installed. Page SEO tabs
+Traffic plugin, and works without that plugin installed. Page SEO tabs
 also show queries for the page's exact canonical URL below the previews.
 
 ### 1. Enable the Google API
@@ -169,10 +169,17 @@ and connection; simply installing the plugin does not send data to Google.
 
 ### 4. Connect in the Panel
 
-As an administrator, open **Verkeer**, click **Koppelen met Google**, grant
-read-only access and select the intended Search Console property. Your Google
+As an administrator, open **Google Search Console**, click **Koppelen met Google** and grant
+read-only access. The plugin automatically matches this site's canonical base URL. Your Google
 account must have [access to that property](https://support.google.com/webmasters/answer/7687615).
 Repeat this connection step for each website.
+
+An exact URL-prefix match wins, followed by the longest covering URL prefix, then
+the closest covering domain property. Dashboard queries include only this site's
+scheme, host and base path. No matching accessible property produces a clear
+message, never another website's data. Manual property selection and the old
+`searchConsole.property` override are no longer used. Existing Google tokens remain
+valid. **Open in Google Search Console** opens the matched property.
 
 Dashboard periods are 7, 30 or 90 inclusive days, ending three days ago in Google's
 Pacific timezone. Finalized organic web-search data is cached for one hour;
@@ -185,9 +192,10 @@ clicks/impressions and no position. Google can omit anonymized queries.
 Page reports retain their 28-day window and 24-hour cache and use the exact
 canonical URL. Both views share the same account, property and token file;
 disconnecting in one disconnects the other. These metrics describe search
-results, not tracked page views, and will not necessarily match the legacy
-traffic report. Update the legacy Traffic plugin to v0.1.1+ when using both:
-its sidebar entry moves to **Verkeer (deprecated)** at `/panel/traffic-deprecated`.
+results, not tracked page views, and will not necessarily match the
+traffic report. Use Traffic v0.2.0+ alongside SEO v0.3.0+: **Verkeer** owns
+`/panel/traffic`, while this dashboard uses `/panel/search-console`. Upgrade both
+together to avoid a route conflict with older releases.
 
 ### Troubleshooting
 
@@ -195,7 +203,7 @@ its sidebar entry moves to **Verkeer (deprecated)** at `/panel/traffic-deprecate
 | --- | --- |
 | `403 accessNotConfigured` / `SERVICE_DISABLED` | Enable **Google Search Console API in the project that owns your OAuth client**, wait for activation, then retry. **Reconnecting alone will not fix this.** |
 | Access expired or revoked | Reconnect Google. OAuth apps in external **Testing** mode can have short-lived refresh tokens; check the consent app’s publishing status. |
-| No access to the property | Check the connected account’s Search Console permissions or choose another property. |
+| No matching property or access denied | Verify the canonical base URL and give the connected account access to a covering property in Search Console. |
 | API quota reached | Wait and retry, or check the project’s quota in Google Cloud. |
 | Connection cannot be stored | Check that the private token directory exists, is outside the web root and is writable by PHP. |
 

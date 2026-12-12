@@ -93,7 +93,7 @@ panel.plugin("timfeskens/seo", {
     },
     "timfeskens-seo-analytics": {
       props: { label: String, providers: { type: Array, default: () => [] }, endpoints: Object },
-      data() { return { results: {}, busy: {}, metric: "clicks", all: false, property: "" }; },
+      data() { return { results: {}, busy: {}, metric: "clicks", all: false }; },
       computed: { nl() { return this.$panel.translation?.code?.startsWith("nl"); } },
       mounted() { this.providers.forEach(provider => this.load(provider)); },
       methods: {
@@ -107,14 +107,6 @@ panel.plugin("timfeskens/seo", {
         setResult(provider, result) { this.results = { ...this.results, [provider]: result }; },
         async connect() {
           try { const response = await this.$api.post(`${this.endpoints.field}/connect`); window.location.assign(response.url); }
-          catch (_) { this.setResult("searchConsole", { status: "error" }); }
-        },
-        async select() {
-          try { await this.$api.post(`${this.endpoints.field}/property`, { property: this.property }); await this.load("searchConsole"); }
-          catch (_) { this.setResult("searchConsole", { status: "error" }); }
-        },
-        async properties() {
-          try { this.setResult("searchConsole", await this.$api.post(`${this.endpoints.field}/properties`)); }
           catch (_) { this.setResult("searchConsole", { status: "error" }); }
         },
         async disconnect() {
@@ -132,14 +124,14 @@ panel.plugin("timfeskens/seo", {
         const messages = {
           credentials: text("Configure server-side credentials to use this integration.", "Stel de inloggegevens in de serverconfiguratie in om deze koppeling te gebruiken."),
           disconnected: text("Connect your Google account with read-only access.", "Verbind je Google-account met alleen-lezen toegang."),
-          property: text("Select a Search Console property. Only an administrator can change the connection.", "Kies een Search Console-property. Alleen een beheerder kan de koppeling wijzigen."),
+          property: text("No accessible Search Console property matches this website. Add the website in Search Console and grant the connected account access.", "Geen toegankelijke Search Console-property past bij deze website. Voeg de website toe in Search Console en geef het gekoppelde account toegang."),
           error: text("Could not load data. Check credentials, access, private token storage and API quota.", "Gegevens konden niet worden geladen. Controleer de inloggegevens, toegang, privéopslag voor tokens en het API-quotum."),
           excluded: text("Analytics are not requested for pages excluded from indexing.", "Voor pagina’s die niet geïndexeerd mogen worden, worden geen gegevens opgevraagd."),
         };
         const errors = {
           apiDisabled: text("Enable the Google Search Console API in the Google Cloud project used by your OAuth credentials, then retry. Reconnecting will not enable the API.", "Schakel de Google Search Console API in voor het Google Cloud-project van je OAuth-inloggegevens en probeer opnieuw. Opnieuw verbinden schakelt de API niet in."),
           reconnect: text("Google access has expired or was revoked. Reconnect your Google account.", "De Google-toegang is verlopen of ingetrokken. Verbind je Google-account opnieuw."),
-          accessDenied: text("This Google account cannot access the selected property. Check Search Console permissions or choose another property.", "Dit Google-account heeft geen toegang tot de gekozen property. Controleer de rechten in Search Console of kies een andere property."),
+          accessDenied: text("This Google account cannot access this website. Check Search Console permissions.", "Dit Google-account heeft geen toegang tot deze website. Controleer de rechten in Search Console."),
           quota: text("The API quota has been reached. Try again later or check the quota in Google Cloud.", "Het API-quotum is bereikt. Probeer het later opnieuw of controleer het quotum in Google Cloud."),
         };
         return h("div", { class: "tf-seo-analytics" }, [h("h2", this.label || text("Search performance", "Zoekprestaties")), ...this.providers.map(provider => {
@@ -152,13 +144,8 @@ panel.plugin("timfeskens/seo", {
             if (gsc && result.reason === "apiDisabled" && result.admin) children.push(h("a", { attrs: { href: "https://console.cloud.google.com/apis/library/searchconsole.googleapis.com", target: "_blank", rel: "noopener noreferrer" } }, text("Enable Search Console API", "Search Console API inschakelen")));
             if (!gsc && result.status === "credentials") children.push(h("a", { attrs: { href: "https://app.ahrefs.com/account/api-keys", target: "_blank", rel: "noopener noreferrer" } }, text("Create a free API key", "Gratis API-sleutel aanmaken")));
             if (gsc && result.admin && result.status === "disconnected") children.push(button(text("Connect Google", "Google verbinden"), this.connect));
-            if (gsc && result.admin && result.status === "property") children.push(
-              h("select", { attrs: { "aria-label": "Search Console property" }, domProps: { value: this.property }, on: { change: event => { this.property = event.target.value; } } }, [h("option", { attrs: { value: "" } }, text("Select property", "Kies een property")), ...(result.properties || []).map(property => h("option", { domProps: { value: property } }, property))]),
-              button(text("Use property", "Property gebruiken"), this.select, !this.property),
-            );
             if (result.status === "error") children.push(button(text("Retry", "Opnieuw proberen"), () => this.load(provider)));
             if (gsc && result.admin && result.status === "error") children.push(button(text("Reconnect", "Opnieuw verbinden"), this.connect), button(text("Disconnect", "Loskoppelen"), this.disconnect));
-            if (gsc && result.admin && result.reason === "accessDenied") children.push(button(text("Change property", "Property wijzigen"), this.properties));
           } else if (gsc) {
             const rows = [...(result.rows || [])].sort((a, b) => this.metric === "position" ? a.position - b.position : b[this.metric] - a[this.metric]);
             const visible = this.all ? rows : rows.slice(0, 10);
@@ -174,14 +161,14 @@ panel.plugin("timfeskens/seo", {
               h("tbody", visible.map(row => h("tr", [h("td", row.query), ...Object.keys(metrics).map(metric => h("td", this.format(row[metric], metric)))]))),
             ])]));
             if (rows.length > 10) children.push(button(this.all ? text("Show top 10", "Toon top 10") : text("Show all", "Alles tonen"), () => { this.all = !this.all; }));
-            if (result.admin) children.push(button(text("Change property", "Property wijzigen"), this.properties), button(text("Reconnect", "Opnieuw verbinden"), this.connect), button(text("Disconnect", "Loskoppelen"), this.disconnect));
+            if (result.admin) children.push(button(text("Reconnect", "Opnieuw verbinden"), this.connect), button(text("Disconnect", "Loskoppelen"), this.disconnect));
           } else {
             const labels = { domain_rating: "Domain Rating", org_keywords: text("Organic keywords", "Organische zoekwoorden"), org_keywords_1_3: text("Top 3 keywords", "Zoekwoorden in top 3"), org_traffic: text("Estimated monthly organic traffic", "Geschat maandelijks organisch verkeer"), paid_keywords: text("Paid keywords", "Betaalde zoekwoorden") };
             children.push(h("dl", Object.entries(result.metrics || {}).flatMap(([key, value]) => [h("dt", labels[key] || key), h("dd", value === null ? "—" : this.format(value, key))])));
             if (result.mode === "free") children.push(h("a", { attrs: { href: "https://ahrefs.com/", target: "_blank", rel: "noopener noreferrer" } }, "Domain Rating by Ahrefs"), h("p", { class: "tf-seo-note" }, text("Free domain-wide backlink rating (0–100), not page traffic or a Google ranking score.", "Gratis domeinbrede backlinkscore (0–100), geen paginaverkeer of Google-rangschikkingsscore.")));
             else children.push(h("p", { class: "tf-seo-note" }, `${result.date} · ${text("Ahrefs estimates, not measured visits", "Schattingen van Ahrefs, geen gemeten bezoeken")}`));
           }
-          children.push(h("a", { attrs: { href: gsc ? "https://search.google.com/search-console" : "https://app.ahrefs.com/site-explorer", target: "_blank", rel: "noopener noreferrer" } }, text("Open in ", "Open in ") + (gsc ? "Google Search Console" : "Ahrefs")));
+          children.push(h("a", { attrs: { href: gsc ? result?.consoleUrl || "https://search.google.com/search-console" : "https://app.ahrefs.com/site-explorer", target: "_blank", rel: "noopener noreferrer" } }, text("Open in ", "Open in ") + (gsc ? "Google Search Console" : "Ahrefs")));
           children.push(h("small", { class: "tf-seo-note" }, text("Results cached for 24 hours.", "Resultaten worden 24 uur bewaard.")));
           return h("section", { class: "tf-seo-card", attrs: { "aria-label": gsc ? "Google Search Console" : "Ahrefs", "aria-busy": String(!result || !!this.busy[provider]) } }, children);
         })]);

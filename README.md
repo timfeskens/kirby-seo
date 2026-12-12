@@ -10,7 +10,7 @@ still requires a license for public use.
 - Live Google, Facebook and Twitter/X previews
 - Titles, descriptions, canonical URLs, social images and structured data
 - Automatic XML sitemap, `robots.txt` and multilingual alternates
-- Google Search Console dashboard in the **Verkeer** sidebar, with charts and breakdowns
+- Google Search Console dashboard in its own sidebar item, with charts and breakdowns
 - Optional page-specific Google Search Console and Ahrefs reports
 
 External integrations are inactive without configuration. Search Console becomes
@@ -35,7 +35,7 @@ and place its contents in `site/plugins/timfeskens-seo`.
 
 ### 2. Open the sidebar and add page tabs
 
-The plugin automatically adds **SEO** (`/panel/seo`) and **Verkeer**
+The plugin automatically adds **SEO** (`/panel/seo`) and **Google Search Console**
 (`/panel/search-console`) to the sidebar for administrators. Global defaults are edited
 in **SEO**; no change to `site/blueprints/site.yml` is needed. Existing sites can
 remove `seo: tabs/seo-site` from that file: saved SEO values stay in the same site

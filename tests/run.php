@@ -385,6 +385,11 @@ check(count($requests) === $before, 'Ahrefs results cached to avoid repeated quo
 check(Analytics::data($kirby->page('hidden'), 'ahrefs')['status'] === 'excluded', 'Private/unlisted page URLs not sent');
 check(count($requests) === $before, 'Excluded pages do not contact provider');
 $tokens = json_decode(file_get_contents($tokenPath), true);
+chmod($tokenPath, 0000);
+clearstatcache(true, $tokenPath);
+check(SearchConsole::report()['reason'] === 'storage', 'Unreadable private tokens report storage failure, not expired Google access');
+chmod($tokenPath, 0600);
+clearstatcache(true, $tokenPath);
 $tokens['expires_at'] = 0;
 file_put_contents($tokenPath, json_encode($tokens));
 $kirby->cache('timfeskens.seo')->remove('analytics-' . hash('sha256', 'gsc-properties:' . $tokens['connection']));

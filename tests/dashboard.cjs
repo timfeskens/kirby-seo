@@ -82,7 +82,7 @@ const {spawn} = require('node:child_process');
     assert.doesNotMatch(fs.readFileSync(path.join(temporary, 'content/site.txt'), 'utf8'), /attacker@example.test|Title: Changed/, 'Save endpoint ignores non-SEO keys');
     await page.getByRole('link', {name: 'Google Search Console', exact: true}).click();
     await page.getByRole('status').filter({hasText: 'automatisch beschikbaar'}).waitFor();
-    assert.equal(await page.getByRole('button', {name: 'Vernieuwen', exact: true}).count(), 0);
+    assert.equal(await page.getByRole('button', {name: 'Vernieuwen', exact: true}).count(), 1);
     assert.equal(await page.getByRole('button', {name: 'Ontkoppelen', exact: true}).count(), 0);
     assert.equal(await page.getByRole('link', {name: 'Open in Google Search Console', exact: true}).getAttribute('data-variant'), 'filled');
     assert.equal(await page.getByRole('link', {name: 'Verkeer (deprecated)', exact: true}).count(), 0, 'No traffic dependency');
@@ -123,7 +123,7 @@ const {spawn} = require('node:child_process');
       page.getByRole('button', {name: 'Ontkoppelen', exact: true}).click(),
     ]);
     await page.getByRole('button', {name: 'Koppelen met Google', exact: true}).waitFor();
-    assert.equal(await page.getByRole('button', {name: 'Vernieuwen', exact: true}).count(), 0);
+    assert.equal(await page.getByRole('button', {name: 'Vernieuwen', exact: true}).count(), 1);
     assert.equal(await page.getByRole('button', {name: 'Ontkoppelen', exact: true}).count(), 0);
     assert.equal(await page.getByRole('button', {name: 'Koppelen met Google', exact: true}).getAttribute('data-variant'), 'filled');
     if (process.env.SEO_SCREENSHOTS) await page.screenshot({path: path.join(process.env.SEO_SCREENSHOTS, 'seo-traffic-disconnected.png'), fullPage: true});

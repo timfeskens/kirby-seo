@@ -132,6 +132,7 @@ panel.plugin("timfeskens/seo", {
           apiDisabled: text("Enable the Google Search Console API in the Google Cloud project used by your OAuth credentials, then retry. Reconnecting will not enable the API.", "Schakel de Google Search Console API in voor het Google Cloud-project van je OAuth-inloggegevens en probeer opnieuw. Opnieuw verbinden schakelt de API niet in."),
           reconnect: text("Google access has expired or was revoked. Reconnect your Google account.", "De Google-toegang is verlopen of ingetrokken. Verbind je Google-account opnieuw."),
           accessDenied: text("This Google account cannot access this website. Check Search Console permissions.", "Dit Google-account heeft geen toegang tot deze website. Controleer de rechten in Search Console."),
+          storage: text("The Google connection cannot be read or stored. Ask an administrator to check private token storage ownership and permissions. Reconnecting is not needed.", "De Google-koppeling kan niet worden gelezen of opgeslagen. Laat een beheerder de eigenaar en rechten van de privé tokenopslag controleren. Opnieuw koppelen is niet nodig."),
           quota: text("The API quota has been reached. Try again later or check the quota in Google Cloud.", "Het API-quotum is bereikt. Probeer het later opnieuw of controleer het quotum in Google Cloud."),
         };
         return h("div", { class: "tf-seo-analytics" }, [h("h2", this.label || text("Search performance", "Zoekprestaties")), ...this.providers.map(provider => {

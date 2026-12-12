@@ -207,6 +207,12 @@ together to avoid a route conflict with older releases.
 | API quota reached | Wait and retry, or check the project’s quota in Google Cloud. |
 | Connection cannot be stored | Check that the private token directory exists, is outside the web root and is writable by PHP. |
 
+Run command-line integration checks as the PHP worker user (for example,
+`docker exec -u www-data ...`), not root. A token refresh atomically replaces the
+private file with permissions `0600`; a root-run refresh would leave PHP unable
+to read it. Storage ownership errors now have a separate message and do not
+require reconnecting Google.
+
 ## Set up Ahrefs (optional)
 
 1. Create a [free Ahrefs API key](https://app.ahrefs.com/account/api-keys).

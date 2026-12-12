@@ -181,6 +181,7 @@ register("timfeskens/seo", {
           apiDisabled: text("Enable the Google Search Console API in the Google Cloud project used by your OAuth credentials, then retry. Reconnecting will not enable the API.", "Schakel de Google Search Console API in voor het Google Cloud-project van je OAuth-inloggegevens en probeer opnieuw. Opnieuw verbinden schakelt de API niet in."),
           reconnect: text("Google access has expired or was revoked. Reconnect your Google account.", "De Google-toegang is verlopen of ingetrokken. Verbind je Google-account opnieuw."),
           accessDenied: text("This Google account cannot access this website. Check Search Console permissions.", "Dit Google-account heeft geen toegang tot deze website. Controleer de rechten in Search Console."),
+          storage: text("The Google connection cannot be read or stored. Ask an administrator to check private token storage ownership and permissions. Reconnecting is not needed.", "De Google-koppeling kan niet worden gelezen of opgeslagen. Laat een beheerder de eigenaar en rechten van de privé tokenopslag controleren. Opnieuw koppelen is niet nodig."),
           quota: text("The API quota has been reached. Try again later or check the quota in Google Cloud.", "Het API-quotum is bereikt. Probeer het later opnieuw of controleer het quotum in Google Cloud."),
         };
         return h("div", { class: "tf-seo-analytics" }, [h("h2", this.label || text("Search performance", "Zoekprestaties")), ...this.providers.map(provider => {
@@ -411,20 +412,22 @@ register("timfeskens/seo-dashboard", {
           credentials: "Configureer timfeskens.seo.searchConsole.credentials en een privé tokenPath buiten de webroot. De koppeling wordt automatisch beschikbaar zodra deze zijn ingesteld. Activeer de Search Console API en registreer /__seo/gsc/callback als omleidings-URI.",
           disconnected: "Koppel je Google-account om zoekprestaties te bekijken. We vragen alleen leestoegang tot Search Console.",
           property: `Geen toegankelijke Search Console-property gevonden voor ${r.siteUrl || "deze website"}. Voeg deze website toe in Google Search Console en geef het gekoppelde Google-account toegang.`,
+          storage: "De Google-koppeling kan niet worden gelezen of opgeslagen. Laat de beheerder de eigenaar en rechten van de privé tokenopslag controleren. Opnieuw koppelen is niet nodig.",
           error: ({ apiDisabled: "Schakel de Search Console API in voor het Google Cloud-project.", reconnect: "De Google-koppeling is verlopen of ingetrokken. Koppel je account opnieuw.", accessDenied: "Je Google-account heeft geen toegang tot deze website. Controleer de rechten in Google Search Console.", quota: "De Google API-limiet is bereikt. Probeer het later opnieuw." })[r.reason] || "Zoekgegevens zijn tijdelijk niet beschikbaar. Controleer de koppeling en probeer het opnieuw.",
         };
         const needsConnection = ["credentials", "disconnected"].includes(r.status) || r.reason === "reconnect";
         return h("k-panel-inside", { class: "timfeskens-traffic-view" }, [
           h("k-header", "Google Search Console"),
           !needsConnection ? h("div", { class: "traffic-actions" }, [
-            h("k-button", { props: { icon: "refresh", variant: "filled", disabled: this.busy }, on: { click: () => window.location.reload() } }, "Vernieuwen"),
             h("k-button", { props: { link: r.consoleUrl || "https://search.google.com/search-console", target: "_blank", rel: "noopener noreferrer", icon: "url", variant: "filled" } }, "Open in Google Search Console"),
             ["connected", "property", "error"].includes(r.status) ? this.button(h, "Ontkoppelen", "disconnect", "cancel") : null,
           ]) : null,
-          h("nav", { class: "traffic-period", attrs: { "aria-label": "Rapportperiode" } }, [7, 30, 90].map(days =>
-            h("k-link", { props: { to: `search-console/${days}` }, attrs: { "aria-current": r.days === days ? "page" : null } }, `Laatste ${days} dagen`))),
+          h("nav", { class: "traffic-period", attrs: { "aria-label": "Rapportperiode" } }, [
+            ...[7, 30, 90].map(days => h("k-link", { props: { to: `search-console/${days}` }, attrs: { "aria-current": r.days === days ? "page" : null } }, `Laatste ${days} dagen`)),
+            h("k-button", { props: { icon: "refresh", variant: "filled", disabled: this.busy }, on: { click: () => window.location.reload() } }, "Vernieuwen"),
+          ]),
           h("p", { class: "traffic-intro" }, "Organische Google-zoekresultaten (web), geen websitebezoeken of advertentieverkeer. Google verwerkt gegevens met vertraging; de laatste drie dagen zijn uitgesloten. Datums volgen de Pacific-tijdzone van Search Console. Rapporten worden maximaal een uur gecachet."),
-          messages[r.status] ? h("p", { class: "traffic-warning", attrs: { role: "status" } }, messages[r.status]) : null,
+          messages[r.status] ? h("p", { class: "traffic-warning", attrs: { role: "status" } }, r.reason === "storage" ? messages.storage : messages[r.status]) : null,
           this.failed ? h("p", { class: "traffic-warning", attrs: { role: "alert" } }, "Actie mislukt. Controleer de configuratie en probeer opnieuw.") : null,
           r.status === "disconnected" || (r.status === "error" && r.reason === "reconnect") ? this.button(h, "Koppelen met Google", "connect", "url") : null,
           r.status === "error" && r.reason === "apiDisabled" ? h("a", { attrs: { href: "https://console.cloud.google.com/apis/library/searchconsole.googleapis.com", target: "_blank", rel: "noopener noreferrer" } }, "Search Console API inschakelen") : null,

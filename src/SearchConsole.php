@@ -48,19 +48,21 @@ final class SearchConsole
         if (!is_file($path)) {
             return [];
         }
+        if (!is_readable($path)) throw new AnalyticsException('storage');
         return json_decode((string)file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
     }
 
     private static function save(array $tokens): void
     {
         $path = self::path();
+        if (!is_writable(dirname($path))) throw new AnalyticsException('storage');
         $temporary = tempnam(dirname($path), '.seo-oauth-');
         if ($temporary === false) {
             throw new RuntimeException('Cannot store connection.');
         }
         try {
             if (!chmod($temporary, 0600) || file_put_contents($temporary, json_encode($tokens, JSON_THROW_ON_ERROR), LOCK_EX) === false || !rename($temporary, $path)) {
-                throw new RuntimeException('Cannot store connection.');
+                throw new AnalyticsException('storage');
             }
         } finally {
             if (is_file($temporary)) {

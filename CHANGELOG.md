@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 — 2026-12-12
+
+- Put report periods and refresh in one wrapping toolbar.
+- Distinguish unreadable/unwritable private token storage from revoked Google access in dashboard and page reports.
+
 ## 0.3.0 — 2026-12-12
 
 - Move the Google Search Console dashboard to `/panel/search-console`, freeing `/panel/traffic` for Traffic v0.2.0+.

@@ -35,8 +35,8 @@ and place its contents in `site/plugins/timfeskens-seo`.
 
 ### 2. Open the sidebar and add page tabs
 
-The plugin automatically adds **SEO** (`/panel/seo`) and **Google Search Console**
-(`/panel/search-console`) to the sidebar for administrators. Global defaults are edited
+Administrators see **SEO** (`/panel/seo`) in the sidebar. **Google Search Console**
+(`/panel/search-console`) appears once OAuth credentials and `tokenPath` are configured. Global defaults are edited
 in **SEO**; no change to `site/blueprints/site.yml` is needed. Existing sites can
 remove `seo: tabs/seo-site` from that file: saved SEO values stay in the same site
 content fields and are not moved or rewritten. The blueprint remains available

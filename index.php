@@ -67,7 +67,7 @@ $extensions = [
         ],
         'search-console' => fn () => [
             'label' => 'Google Search Console', 'icon' => 'search', 'link' => 'search-console',
-            'menu' => kirby()->user()?->isAdmin() === true,
+            'menu' => kirby()->user()?->isAdmin() === true && SearchConsole::configured(),
             'views' => [[
                 'pattern' => 'search-console/(:num?)',
                 'action' => fn ($days = '30') => ['component' => 'timfeskens-search-console-view', 'title' => 'Google Search Console', 'props' => ['report' => SearchConsole::report((int)$days)]],
